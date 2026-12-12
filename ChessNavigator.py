@@ -55,12 +55,12 @@ class ClickResult:
     target: Square | Piece | None = None     # Square or Piece
 
 def wrap_text(font, text, max_width):
-    """Wrap text to max_width using Pygame font metrics, preserving explicit lines."""
+    """Wrap text to max_width, treating literal \\n and newline characters as breaks."""
     if not text:
         return [""]
 
     lines = []
-    for paragraph in text.splitlines() or [""]:
+    for paragraph in text.replace("\\n", "\n").splitlines() or [""]:
         words = paragraph.split()
         if not words:
             lines.append("")

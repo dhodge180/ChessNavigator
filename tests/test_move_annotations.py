@@ -47,6 +47,11 @@ class MoveAnnotationTests(unittest.TestCase):
         lines = wrap_text(font, "A short title", 80)
         self.assertEqual(lines, ["A short", "title"])
 
+    def test_literal_backslash_n_forces_text_line_break(self):
+        font = DummyFont()
+        lines = wrap_text(font, r"First line\nSecond line", 200)
+        self.assertEqual(lines, ["First line", "Second line"])
+
 
 if __name__ == "__main__":
     unittest.main()
