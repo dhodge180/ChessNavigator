@@ -1356,9 +1356,8 @@ class ChessGUI:
             square = Square.get(alg=alg)
             row, col = square.coord
             x, y = self.square_to_xy(row, col)
-            overlay = pygame.Surface((Config.SQUARE_SIZE, Config.SQUARE_SIZE), pygame.SRCALPHA)
-            overlay.fill((*color_map[color_code], 150))
-            self.screen.blit(overlay, (x, y))
+            pygame.draw.rect(self.screen, color_map[color_code],
+                             (x, y, Config.SQUARE_SIZE, Config.SQUARE_SIZE))
 
         for from_alg, to_alg, color_code in self.annotation_arrows:
             from_square = Square.get(alg=from_alg)
