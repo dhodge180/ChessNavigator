@@ -62,7 +62,7 @@ Various shortcuts are currently implemented but not always fully documented.
 | F3/PgUp   | Cycle to previous FEN in the loaded file                   |
 | U         | Undo last move (cannot currently undo after add/remove)    |
 | T         | Toggle whose turn it is (also clickable)                   |
-| 1/2/3/4/0 | Toggle hovered square color: RED, YELLOW, GREEN, BLUE, NO  |
+| 1/2/3/4/0 | Highlight hovered square; 0 clears manual or notation color |
 | Shift + left-drag | Draw a temporary arrow; next 1-4 changes its colour |
 | Ctrl + C  | Copy current position to clipboard as FEN                  |
 | +/-       | Decrease/Increase window size                              |
@@ -124,6 +124,7 @@ e2e4 e7e5 g1f3 b8c6 * f1b5 a7a6 < f1c4 f8c5 * b2b4 c5b4 < c2c3 d7d5 << d2d4 e5d4
 
 Square annotations and arrows are attached to the preceding move in the move sequence.
 For arrows, use `A:<from>-<to>:<colour>`, where `<colour>` is `R`, `Y`, `G`, or `B`.
+Arrows are drawn over pieces with a thin black outline.
 Annotations appear only at the position after their move and clear when navigating to another position.
 Manual square colours set with `1`/`2`/`3`/`4` take precedence over notation square colours.
 

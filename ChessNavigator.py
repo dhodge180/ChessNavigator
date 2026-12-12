@@ -1031,6 +1031,7 @@ class ChessGUI:
                 self.screen.fill((0, 0, 0))
                 self.draw_board()
                 self.draw_pieces()
+                self.draw_arrows()
                 self.setup_spare_pieces()
                 self.draw_panel()
                 #self.draw_legality_mode()  # Show legality mode status
@@ -1134,6 +1135,8 @@ class ChessGUI:
                             #print(f"Square is {square_tuple}")
                             if square_num is not None:
                                 self.change_square_color(square_num, Config.KEY_COLOR_MAP[event.key])
+                                if event.key == pygame.K_0:
+                                    self.clear_annotation_square(square_num)
                     elif event.key == pygame.K_DELETE: # Pressed 0 to clean all highlights
                         # Reset all colours, recopy from TRUE_COLORS
                         self.square_colors = [row [:] for row in self.TRUE_COLORS]
@@ -1377,17 +1380,24 @@ class ChessGUI:
             pygame.draw.rect(self.screen, color_map[color_code],
                              (x, y, Config.SQUARE_SIZE, Config.SQUARE_SIZE))
 
-        arrows = self.annotation_arrows + self.manual_arrows
-        if self.arrow_drawing_start and self.arrow_preview_end:
-            arrows = arrows + [(self.arrow_drawing_start.alg, self.arrow_preview_end.alg, 'R')]
-        for from_alg, to_alg, color_code in arrows:
-            self.draw_arrow(from_alg, to_alg, color_map[color_code])
-
         if self.chosen_square:
             highlight_color = (255, 0, 0)  # bright red border
             row, col = self.chosen_square.coord
             x, y = self.square_to_xy(row, col)
             pygame.draw.rect(self.screen, highlight_color, (x, y, Config.SQUARE_SIZE, Config.SQUARE_SIZE), width=4)
+
+    def draw_arrows(self):
+        color_map = {
+            'R': Config.RED_HIGHLIGHT,
+            'Y': Config.YELLOW_HIGHLIGHT,
+            'G': Config.GREEN_HIGHLIGHT,
+            'B': Config.BLUE_HIGHLIGHT
+        }
+        arrows = self.annotation_arrows + self.manual_arrows
+        if self.arrow_drawing_start and self.arrow_preview_end:
+            arrows = arrows + [(self.arrow_drawing_start.alg, self.arrow_preview_end.alg, 'R')]
+        for from_alg, to_alg, color_code in arrows:
+            self.draw_arrow(from_alg, to_alg, color_map[color_code])
 
     def draw_arrow(self, from_alg, to_alg, color):
         from_square = Square.get(alg=from_alg)
@@ -1411,6 +1421,7 @@ class ChessGUI:
         head = max(Config.SQUARE_SIZE * 0.28, 18)
         base = max(Config.SQUARE_SIZE * 0.12, 8)
         shaft_end = (end_x - ux * head, end_y - uy * head)
+        pygame.draw.line(self.screen, (0, 0, 0), (start_x, start_y), shaft_end, width + 2)
         pygame.draw.line(self.screen, color, (start_x, start_y), shaft_end, width)
         points = [
             (end_x, end_y),
@@ -1418,6 +1429,10 @@ class ChessGUI:
             (shaft_end[0] - px * base, shaft_end[1] - py * base)
         ]
         pygame.draw.polygon(self.screen, color, points)
+        pygame.draw.polygon(self.screen, (0, 0, 0), points, width=2)
+
+    def clear_annotation_square(self, square):
+        self.annotation_squares.pop(square.alg, None)
 
     def draw_pieces(self):
         """Draws pieces inside the board with border offset."""
@@ -1565,6 +1580,7 @@ class ChessGUI:
 
                 # Draw moving piece
                 self.screen.blit(self.pieces[piece], (x,y))
+                self.draw_arrows()
                 pygame.display.flip()
                 self.clock.tick(60)
             if not reverse:
@@ -2094,7 +2110,7 @@ class ChessGUI:
             ("U", "Undo last action/move"),
             ("T", "Toggle whose turn it is"),
             ("1/2/3/4", "Highlight square RED/YELLOW/GREEN/BLUE"),
-            ("0", "Remove hovered square's highlighting"),
+            ("0", "Remove hovered square's manual or notation colour"),
             ("Shift + left-drag", "Draw a temporary arrow; next 1-4 changes its colour"),
             ("DELETE", "Clear all highlighting"),
             ("Ctrl + C", "Copies current position to clipboard as FEN"),

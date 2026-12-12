@@ -125,6 +125,29 @@ class MoveAnnotationTests(unittest.TestCase):
         self.assertIsNone(gui.arrow_drawing_start)
         self.assertIsNone(gui.arrow_preview_end)
 
+    def test_arrow_drawn_with_black_outline(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        gui.screen = object()
+        color = (240, 128, 128)
+
+        with patch("ChessNavigator.pygame.draw.line") as draw_line, \
+                patch("ChessNavigator.pygame.draw.polygon") as draw_polygon:
+            gui.draw_arrow("e2", "e4", color)
+
+        self.assertEqual(draw_line.call_args_list[0].args[1], (0, 0, 0))
+        self.assertEqual(draw_line.call_args_list[1].args[1], color)
+        self.assertEqual(draw_polygon.call_args_list[0].args[1], color)
+        self.assertEqual(draw_polygon.call_args_list[1].args[1], (0, 0, 0))
+        self.assertEqual(draw_polygon.call_args_list[1].kwargs["width"], 2)
+
+    def test_zero_clears_notation_highlight_for_square(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        gui.annotation_squares = {"e4": "R", "d5": "G"}
+
+        gui.clear_annotation_square(Square.get(alg="e4"))
+
+        self.assertEqual(gui.annotation_squares, {"d5": "G"})
+
     def test_manual_highlight_overrides_notation_square_color(self):
         gui = ChessGUI.__new__(ChessGUI)
         gui.square_colors = [[(255, 255, 255) for _ in range(8)] for _ in range(8)]
