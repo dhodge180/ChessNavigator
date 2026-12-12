@@ -5,6 +5,18 @@
 - want to look into antialiasing and single image per piece
 
 
+## [v.3.8.0] - December 2026
+
+### Added
+- **Moves Annotations**: Added notation for square colours and coloured arrows, with annotations shown only at their associated position
+- **Manual Arrows**: Draw temporary arrows with Shift + left-drag and set their colour with the next number key
+- **Title and Subtext Line Breaks**: Use the literal `\n` to force a line break
+
+### Improved
+- **Annotation Controls**: Number-key square colours override notation colours, and 0 clears a notation square highlight
+- **Arrow Visibility**: Arrows render over pieces with a thin black outline
+- **Text Wrapping**: Titles and subtexts wrap to the board width
+
 ## [v.3.7.0] - September 2026
 
 ### Added
