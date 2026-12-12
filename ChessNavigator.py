@@ -54,6 +54,29 @@ class ClickResult:
     type: str                 # "board", "panel", "none", "toggle"
     target: Square | Piece | None = None     # Square or Piece
 
+def wrap_text(font, text, max_width):
+    """Wrap text to max_width using Pygame font metrics, preserving explicit lines."""
+    if not text:
+        return [""]
+
+    lines = []
+    for paragraph in text.splitlines() or [""]:
+        words = paragraph.split()
+        if not words:
+            lines.append("")
+            continue
+
+        current = words[0]
+        for word in words[1:]:
+            candidate = f"{current} {word}"
+            if font.size(candidate)[0] <= max_width:
+                current = candidate
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+    return lines
+
 # Maybe not needed, as they're loaded by mychess when needed
 # from djhchess.mychess import ChessPosition, print_board_matrix
 # from djhchess.fen_mapper import load_and_update_mapping, convert_fen_board_section, load_existing_map
@@ -926,6 +949,8 @@ class ChessGUI:
         # Calculate board colours initially
         self.square_colors = self.precalculate_square_colors()
         self.TRUE_COLORS = [row[:] for row in self.square_colors] # New copy of list
+        self.annotation_squares = {}
+        self.annotation_arrows = []
 
         # Add custom title inside the window
         self.title_font = pygame.font.SysFont("Arial", Config.TITLE_FONT_SIZE)  # Change font and size here
@@ -1096,6 +1121,8 @@ class ChessGUI:
                     elif event.key == pygame.K_DELETE: # Pressed 0 to clean all highlights
                         # Reset all colours, recopy from TRUE_COLORS
                         self.square_colors = [row [:] for row in self.TRUE_COLORS]
+                        self.annotation_squares = {}
+                        self.annotation_arrows = []
                     # Copy FEN to clipboard
                     if event.key == pygame.K_c and (
                             pygame.key.get_pressed()[pygame.K_LCTRL] or pygame.key.get_pressed()[pygame.K_RCTRL]):
@@ -1121,24 +1148,12 @@ class ChessGUI:
         self.custom_stip = stip_text
         self.text_surfaces = []  # clear old cached surfaces
 
-        # Spilling - new border HEIGHT_PADDING?
-        title_split = False
-        stip_split = False
-
         # --- Title ---
         _border_size = Config.BORDER_SIZE
         max_width = Config.BOARD_WIDTH
+        title_lines = wrap_text(self.title_font, title_text, max_width)
 
-        temp_surface = self.title_font.render(title_text, True, (255, 255, 255))
-        if temp_surface.get_width() > max_width:
-            words = title_text.split()
-            half = len(words) // 2
-            title_lines = [" ".join(words[:half]), " ".join(words[half:])]
-            title_split = True
-        else:
-            title_lines = [title_text]
-
-        title_offset = -15 if title_split else 0
+        title_offset = -(len(title_lines) - 1) * self.title_font.get_height() // 2
         y = _border_size // 2 + title_offset
 
         for i, line in enumerate(title_lines):
@@ -1148,16 +1163,8 @@ class ChessGUI:
             self.text_surfaces.append((surface, rect))
 
         # --- Stip ---
-        temp_surface = self.stip_font.render(stip_text, True, (255, 255, 255))
-        if temp_surface.get_width() > max_width:
-            words = stip_text.split()
-            half = len(words) // 2
-            stip_lines = [" ".join(words[:half]), " ".join(words[half:])]
-            stip_split = True
-        else:
-            stip_lines = [stip_text]
-
-        stip_offset = -15 if stip_split else 0
+        stip_lines = wrap_text(self.stip_font, stip_text, max_width)
+        stip_offset = -(len(stip_lines) - 1) * self.stip_font.get_height() // 2
         base_x, base_y = Config.STIP_COORDS
         base_y = base_y + stip_offset
 
@@ -1270,7 +1277,27 @@ class ChessGUI:
             self.info_box.update("tree", label.replace("\n", "->")) # Don't use multiple lines
         else:
             self.info_box.update("clear")
+        self.update_annotations_for_tree_position()
         return
+
+    def update_annotations_for_tree_position(self):
+        self.annotation_squares = {}
+        self.annotation_arrows = []
+
+        annotation_map = getattr(self.composition, 'move_id_to_annotations', {})
+        for move_id in sorted(annotation_map):
+            if move_id > self.composition.tree_position:
+                continue
+            for annotation in annotation_map[move_id]:
+                if annotation['type'] == 'square_annotation':
+                    square = Square.get(alg=annotation['square'])
+                    self.annotation_squares[square.alg] = annotation['color']
+                elif annotation['type'] == 'arrow_annotation':
+                    self.annotation_arrows.append((
+                        annotation['from'],
+                        annotation['to'],
+                        annotation['color']
+                    ))
 
         # DOn't reach here any more
 
@@ -1318,6 +1345,50 @@ class ChessGUI:
                 color = self.square_colors[row][col]
                 x, y = self.square_to_xy(row, col)
                 pygame.draw.rect(self.screen, color, (x, y, Config.SQUARE_SIZE, Config.SQUARE_SIZE))
+
+        color_map = {
+            'R': Config.RED_HIGHLIGHT,
+            'Y': Config.YELLOW_HIGHLIGHT,
+            'G': Config.GREEN_HIGHLIGHT,
+            'B': Config.BLUE_HIGHLIGHT
+        }
+        for alg, color_code in self.annotation_squares.items():
+            square = Square.get(alg=alg)
+            row, col = square.coord
+            x, y = self.square_to_xy(row, col)
+            overlay = pygame.Surface((Config.SQUARE_SIZE, Config.SQUARE_SIZE), pygame.SRCALPHA)
+            overlay.fill((*color_map[color_code], 150))
+            self.screen.blit(overlay, (x, y))
+
+        for from_alg, to_alg, color_code in self.annotation_arrows:
+            from_square = Square.get(alg=from_alg)
+            to_square = Square.get(alg=to_alg)
+            from_row, from_col = from_square.coord
+            to_row, to_col = to_square.coord
+            start_x = Config.BORDER_SIZE + (from_col + 0.5) * Config.SQUARE_SIZE
+            start_y = Config.BORDER_SIZE + Config.HEIGHT_PADDING + (from_row + 0.5) * Config.SQUARE_SIZE
+            end_x = Config.BORDER_SIZE + (to_col + 0.5) * Config.SQUARE_SIZE
+            end_y = Config.BORDER_SIZE + Config.HEIGHT_PADDING + (to_row + 0.5) * Config.SQUARE_SIZE
+            color = color_map[color_code]
+            width = max(4, Config.SQUARE_SIZE // 12)
+            pygame.draw.line(self.screen, color, (start_x, start_y), (end_x, end_y), width)
+
+            dx = end_x - start_x
+            dy = end_y - start_y
+            length = (dx * dx + dy * dy) ** 0.5
+            if length:
+                ux, uy = dx / length, dy / length
+                px, py = -uy, ux
+                head = max(Config.SQUARE_SIZE * 0.28, 18)
+                base = max(Config.SQUARE_SIZE * 0.12, 8)
+                points = [
+                    (end_x, end_y),
+                    (end_x - ux * head + px * base,
+                     end_y - uy * head + py * base),
+                    (end_x - ux * head - px * base,
+                     end_y - uy * head - py * base)
+                ]
+                pygame.draw.polygon(self.screen, color, points)
 
         if self.chosen_square:
             highlight_color = (255, 0, 0)  # bright red border
@@ -1902,6 +1973,8 @@ class ChessGUI:
         
         # Clear highlights
         self.square_colors = [row [:] for row in self.TRUE_COLORS]
+        self.annotation_squares = {}
+        self.annotation_arrows = []
 
         # Fairy piece panel
         # WE MAY WANT TO RECALC THE CLICKABLE PIECES AND REDO THE setup_panel_pieces here
@@ -2149,6 +2222,8 @@ def generate_fen_path(beginning, moves):
 
     # Create dictionary to store actual a1d4 moves for each tree step to allow later animation
     move_id_to_anim = {}
+    move_id_to_annotations = {}
+    last_move_id = 0
 
 
     checkpoint_data = [1]
@@ -2186,7 +2261,10 @@ def generate_fen_path(beginning, moves):
         # temp_game.process_move returns button_label and button_fen
         # process_move also appends the next fen to the self.generated list
         loc_button_label, loc_button_fen, loc_move_id, loc_converted_move = temp_game.process_move(move)
-        if loc_button_label == "back":
+        if loc_converted_move['type'] in ('square_annotation', 'arrow_annotation'):
+            target_move_id = last_move_id
+            move_id_to_annotations.setdefault(target_move_id, []).append(loc_converted_move)
+        elif loc_button_label == "back":
             print("Back button")
             loc_checkpoint = loc_button_fen
             # Update dictionaries for 'Last move' and animations
@@ -2196,12 +2274,14 @@ def generate_fen_path(beginning, moves):
             next_j = checkpoint_data[loc_checkpoint] # Should be stored column number for this checkpoint
             # Drop down one row for next move
             next_i += 1
+            last_move_id = loc_move_id
         elif loc_button_label == "H":
             # Update dictionaries for 'Last move' and animations
             move_id_to_label[loc_move_id] = "Home"
             move_id_to_anim[loc_move_id] = [loc_converted_move]
             next_j = 0
             next_i += 1
+            last_move_id = loc_move_id
         elif loc_button_label == "&":
             # We are reading an & let's try skipping back two?
             next_j -= 1 # Perfect, except we lose record of text on button, can we append?
@@ -2229,6 +2309,7 @@ def generate_fen_path(beginning, moves):
             last_label = loc_button_label
             # Update dictionaries for 'Last move' and animations
             move_id_to_label[loc_move_id] = loc_button_label
+            last_move_id = loc_move_id
 
             # Update next box
             next_j += 1
@@ -2248,7 +2329,7 @@ def generate_fen_path(beginning, moves):
                 print(f"[{id}]", end=" ")
         print()  # Newline after each row
 
-    return temp_game.result(), grid_data, move_id_to_label, move_id_to_anim
+    return temp_game.result(), grid_data, move_id_to_label, move_id_to_anim, move_id_to_annotations
 
 def build_button_grid(main_window_queue, moves_window_queue, shutdown_trigger, tk_geometry, tk_ready_event):
 
@@ -2515,7 +2596,7 @@ if __name__ == "__main__":
             print("\n*** Analysing given moves for a position ***\n")
             
             ## CORE FUNCTIONS, NOW MOVED TO BELOW
-            fen_tree, move_tree = generate_fen_path(given_fen, move_list)
+            fen_tree, move_tree, _move_id_to_label, _move_id_to_anim, _move_id_to_annotations = generate_fen_path(given_fen, move_list)
             fen_data['fen_tree'] = fen_tree[0]
             fen_data['ids'] = fen_tree[1]
             fen_data['move_tree'] = move_tree
@@ -2565,7 +2646,7 @@ if __name__ == "__main__":
             
             # Generate trees (using new internal fen)
             move_list = comp.moves.split()
-            fen_tree, move_tree, move_id_to_label, move_id_to_anim = generate_fen_path(comp.fen, move_list)
+            fen_tree, move_tree, move_id_to_label, move_id_to_anim, move_id_to_annotations = generate_fen_path(comp.fen, move_list)
 
             # Store in Composition
             comp.fen_tree = fen_tree[0]
@@ -2573,6 +2654,7 @@ if __name__ == "__main__":
             comp.move_tree = move_tree
             comp.move_id_to_label = move_id_to_label
             comp.move_id_to_anim = move_id_to_anim
+            comp.move_id_to_annotations = move_id_to_annotations
 
 
 

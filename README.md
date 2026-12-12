@@ -112,6 +112,14 @@ e2e4 e7e5 g1f3 b8c6 * f1b5 a7a6 < f1c4 f8c5 * b2b4 c5b4 < c2c3 d7d5 << d2d4 e5d4
 | +Ra7   | Add a white rook to a7 (capital = white)    |
 | -e4    | Remove whatever piece is on e4              |
 | &      | Separator for multiple simultaneous moves   |
+| R@e4   | Highlight e4 red                            |
+| Y@d5   | Highlight d5 yellow                         |
+| G@c6   | Highlight c6 green                          |
+| B@f7   | Highlight f7 blue                           |
+| A:e2-e4:R | Draw a red arrow from e2 to e4          |
+
+Square annotations and arrows are attached to the preceding move in the move sequence.
+For arrows, use `A:<from>-<to>:<colour>`, where `<colour>` is `R`, `Y`, `G`, or `B`.
 
 When using the moves window additional moves window, you can also navigate the position tree by clicking the moves in that window. (By default the moves window opens, it can be disabled below)
 

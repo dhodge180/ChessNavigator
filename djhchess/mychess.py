@@ -24,6 +24,7 @@ class Composition:
         self.fen_tree = None
         self.ids = None
         self.move_tree = None
+        self.move_id_to_annotations = {}
         self.tree_position = 0
         self.position = None
         self.move_window_version = False
@@ -716,7 +717,9 @@ class TempChessPosition(ChessPosition):
             'player_turn': self.handle_set_whos_turn,
             'add': self.handle_add,
             'remove': self.handle_remove,
-            'and': self.handle_and
+            'and': self.handle_and,
+            'square_annotation': self.handle_square_annotation,
+            'arrow_annotation': self.handle_arrow_annotation
         }
         self.move_id = -1
         self.id_record = []  # Vector storing (FEN position number in list, move_id) pairs
@@ -1019,6 +1022,12 @@ class TempChessPosition(ChessPosition):
 
         return str(player_to_move), None
 
+    def handle_square_annotation(self, move):
+        return f"{move['color']}@{move['square']}", None
+
+    def handle_arrow_annotation(self, move):
+        return f"A:{move['from']}-{move['to']}:{move['color']}", None
+
     def result(self):
         return self.generated, self.id_record
 
@@ -1031,6 +1040,21 @@ class TempChessPosition(ChessPosition):
 
         # Retrieve all user_char names of all registered pieces (as potential promotion names)
         piece_names = Piece.all_user_chars()
+
+        square_annotation = re.fullmatch(r'([RYGB])@([a-h][1-8])', move)
+        if square_annotation:
+            color, square = square_annotation.groups()
+            return {'type': 'square_annotation', 'color': color, 'square': square}
+
+        arrow_annotation = re.fullmatch(r'A:([a-h][1-8])-([a-h][1-8]):([RYGB])', move)
+        if arrow_annotation:
+            from_sq, to_sq, color = arrow_annotation.groups()
+            return {
+                'type': 'arrow_annotation',
+                'from': from_sq,
+                'to': to_sq,
+                'color': color
+            }
 
         m = re.fullmatch(r'([a-h][1-8])([a-h][1-8])(.*)?$', move)
 
