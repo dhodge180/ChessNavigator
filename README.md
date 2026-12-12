@@ -63,6 +63,7 @@ Various shortcuts are currently implemented but not always fully documented.
 | U         | Undo last move (cannot currently undo after add/remove)    |
 | T         | Toggle whose turn it is (also clickable)                   |
 | 1/2/3/4/0 | Toggle hovered square color: RED, YELLOW, GREEN, BLUE, NO  |
+| Shift + left-drag | Draw a temporary arrow; next 1-4 changes its colour |
 | Ctrl + C  | Copy current position to clipboard as FEN                  |
 | +/-       | Decrease/Increase window size                              |
 | DELETE    | Clear all highlighting                                     |
@@ -125,6 +126,10 @@ Square annotations and arrows are attached to the preceding move in the move seq
 For arrows, use `A:<from>-<to>:<colour>`, where `<colour>` is `R`, `Y`, `G`, or `B`.
 Annotations appear only at the position after their move and clear when navigating to another position.
 Manual square colours set with `1`/`2`/`3`/`4` take precedence over notation square colours.
+
+During a demonstration, draw a temporary red arrow with Shift + left-drag between board squares.
+Immediately after drawing it, press `1`, `2`, `3`, or `4` to set its colour; otherwise those keys continue to highlight squares.
+Manual arrows clear when navigating to another position or pressing DELETE.
 
 When using the moves window additional moves window, you can also navigate the position tree by clicking the moves in that window. (By default the moves window opens, it can be disabled below)
 

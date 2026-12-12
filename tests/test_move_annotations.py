@@ -1,9 +1,11 @@
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
+import pygame
 from djhchess.mychess import TempChessPosition
 from djhchess.square import Square
-from ChessNavigator import ChessGUI, generate_fen_path, wrap_text
+from ChessNavigator import ChessGUI, ClickResult, generate_fen_path, wrap_text
 
 
 class DummyFont:
@@ -55,15 +57,73 @@ class MoveAnnotationTests(unittest.TestCase):
         )
         gui.annotation_squares = {}
         gui.annotation_arrows = []
+        gui.manual_arrows = []
+        gui.pending_manual_arrow_index = None
+        gui.arrow_drawing_start = None
+        gui.arrow_preview_end = None
 
         gui.update_annotations_for_tree_position()
 
         self.assertEqual(gui.annotation_squares, {})
         self.assertEqual(gui.annotation_arrows, [("e2", "e4", "B")])
+        self.assertEqual(gui.manual_arrows, [])
 
         gui.composition.tree_position = 3
         gui.update_annotations_for_tree_position()
         self.assertEqual(gui.annotation_arrows, [])
+
+    def test_shift_drag_draws_arrow_and_next_number_recolors_it(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        start = Square.get(alg="e2")
+        end = Square.get(alg="e4")
+        gui.arrow_drawing_start = None
+        gui.arrow_preview_end = None
+        gui.pending_manual_arrow_index = None
+        gui.manual_arrows = []
+        gui.identify_click_target = lambda _pos: ClickResult("board", start)
+
+        with patch("ChessNavigator.pygame.key.get_mods", return_value=pygame.KMOD_SHIFT):
+            gui.handle_mouse_down((100, 100), button=1)
+
+        self.assertIs(gui.arrow_drawing_start, start)
+        gui.get_square_under_mouse = lambda _pos: end
+        gui.handle_mouse_up((200, 200), button=1)
+        self.assertEqual(gui.manual_arrows, [("e2", "e4", "R")])
+        self.assertEqual(gui.pending_manual_arrow_index, 0)
+
+        self.assertTrue(gui.recolor_pending_manual_arrow(pygame.K_3))
+        self.assertEqual(gui.manual_arrows, [("e2", "e4", "G")])
+        self.assertFalse(gui.recolor_pending_manual_arrow(pygame.K_2))
+
+    def test_unmodified_left_drag_still_starts_piece_drag(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        square = Square.get(alg="e2")
+        gui.dragging_piece = None
+        gui.dragging_square = None
+        gui.piece_source = None
+        gui.pieces = {"piece": "image"}
+        gui.position = SimpleNamespace(get_piece=lambda _square: "piece")
+        gui.identify_click_target = lambda _pos: ClickResult("board", square)
+
+        with patch("ChessNavigator.pygame.key.get_mods", return_value=0):
+            gui.handle_mouse_down((100, 100), button=1)
+
+        self.assertEqual(gui.dragging_piece, "image")
+        self.assertIs(gui.dragging_square, square)
+
+    def test_manual_arrow_cancelled_when_released_off_board(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        gui.arrow_drawing_start = Square.get(alg="e2")
+        gui.arrow_preview_end = Square.get(alg="e3")
+        gui.manual_arrows = []
+        gui.pending_manual_arrow_index = None
+        gui.get_square_under_mouse = lambda _pos: None
+
+        gui.handle_mouse_up((-1, -1), button=1)
+
+        self.assertEqual(gui.manual_arrows, [])
+        self.assertIsNone(gui.arrow_drawing_start)
+        self.assertIsNone(gui.arrow_preview_end)
 
     def test_manual_highlight_overrides_notation_square_color(self):
         gui = ChessGUI.__new__(ChessGUI)
