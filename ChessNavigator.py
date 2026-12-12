@@ -1372,7 +1372,6 @@ class ChessGUI:
             end_y = Config.BORDER_SIZE + Config.HEIGHT_PADDING + (to_row + 0.5) * Config.SQUARE_SIZE
             color = color_map[color_code]
             width = max(4, Config.SQUARE_SIZE // 12)
-            pygame.draw.line(self.screen, color, (start_x, start_y), (end_x, end_y), width)
 
             dx = end_x - start_x
             dy = end_y - start_y
@@ -1382,14 +1381,16 @@ class ChessGUI:
                 px, py = -uy, ux
                 head = max(Config.SQUARE_SIZE * 0.28, 18)
                 base = max(Config.SQUARE_SIZE * 0.12, 8)
+                shaft_end = (end_x - ux * head, end_y - uy * head)
+                pygame.draw.line(self.screen, color, (start_x, start_y), shaft_end, width)
                 points = [
                     (end_x, end_y),
-                    (end_x - ux * head + px * base,
-                     end_y - uy * head + py * base),
-                    (end_x - ux * head - px * base,
-                     end_y - uy * head - py * base)
+                    (shaft_end[0] + px * base, shaft_end[1] + py * base),
+                    (shaft_end[0] - px * base, shaft_end[1] - py * base)
                 ]
                 pygame.draw.polygon(self.screen, color, points)
+            else:
+                pygame.draw.line(self.screen, color, (start_x, start_y), (end_x, end_y), width)
 
         if self.chosen_square:
             highlight_color = (255, 0, 0)  # bright red border
