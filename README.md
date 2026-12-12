@@ -123,6 +123,8 @@ e2e4 e7e5 g1f3 b8c6 * f1b5 a7a6 < f1c4 f8c5 * b2b4 c5b4 < c2c3 d7d5 << d2d4 e5d4
 
 Square annotations and arrows are attached to the preceding move in the move sequence.
 For arrows, use `A:<from>-<to>:<colour>`, where `<colour>` is `R`, `Y`, `G`, or `B`.
+Annotations appear only at the position after their move and clear when navigating to another position.
+Manual square colours set with `1`/`2`/`3`/`4` take precedence over notation square colours.
 
 When using the moves window additional moves window, you can also navigate the position tree by clicking the moves in that window. (By default the moves window opens, it can be disabled below)
 

@@ -949,6 +949,7 @@ class ChessGUI:
         # Calculate board colours initially
         self.square_colors = self.precalculate_square_colors()
         self.TRUE_COLORS = [row[:] for row in self.square_colors] # New copy of list
+        self.manual_highlights = set()
         self.annotation_squares = {}
         self.annotation_arrows = []
 
@@ -1065,6 +1066,7 @@ class ChessGUI:
                     elif event.key in (pygame.K_HOME, pygame.K_r):
                         self.position.reset_board() # Press HOME to return to root position
                         self.composition.tree_position = 0
+                        self.update_annotations_for_tree_position()
                         self.info_box.update("home")
                     elif event.key == pygame.K_t:
                         self.position.change_turn()  # Toggle the turn on pressing 'T'
@@ -1121,6 +1123,7 @@ class ChessGUI:
                     elif event.key == pygame.K_DELETE: # Pressed 0 to clean all highlights
                         # Reset all colours, recopy from TRUE_COLORS
                         self.square_colors = [row [:] for row in self.TRUE_COLORS]
+                        self.manual_highlights.clear()
                         self.annotation_squares = {}
                         self.annotation_arrows = []
                     # Copy FEN to clipboard
@@ -1285,19 +1288,16 @@ class ChessGUI:
         self.annotation_arrows = []
 
         annotation_map = getattr(self.composition, 'move_id_to_annotations', {})
-        for move_id in sorted(annotation_map):
-            if move_id > self.composition.tree_position:
-                continue
-            for annotation in annotation_map[move_id]:
-                if annotation['type'] == 'square_annotation':
-                    square = Square.get(alg=annotation['square'])
-                    self.annotation_squares[square.alg] = annotation['color']
-                elif annotation['type'] == 'arrow_annotation':
-                    self.annotation_arrows.append((
-                        annotation['from'],
-                        annotation['to'],
-                        annotation['color']
-                    ))
+        for annotation in annotation_map.get(self.composition.tree_position, []):
+            if annotation['type'] == 'square_annotation':
+                square = Square.get(alg=annotation['square'])
+                self.annotation_squares[square.alg] = annotation['color']
+            elif annotation['type'] == 'arrow_annotation':
+                self.annotation_arrows.append((
+                    annotation['from'],
+                    annotation['to'],
+                    annotation['color']
+                ))
 
         # DOn't reach here any more
 
@@ -1355,6 +1355,8 @@ class ChessGUI:
         for alg, color_code in self.annotation_squares.items():
             square = Square.get(alg=alg)
             row, col = square.coord
+            if self.has_manual_highlight(row, col):
+                continue
             x, y = self.square_to_xy(row, col)
             pygame.draw.rect(self.screen, color_map[color_code],
                              (x, y, Config.SQUARE_SIZE, Config.SQUARE_SIZE))
@@ -1715,12 +1717,18 @@ class ChessGUI:
         if new_color is None:  # User pressed 0 (clear)
             # Reset to default
             self.square_colors[row][col] = default_color
+            self.manual_highlights.discard((row, col))
         elif current_color == new_color:
             # Same color pressed again = turn it off
             self.square_colors[row][col] = default_color
+            self.manual_highlights.discard((row, col))
         else:
             # Apply new color (overwrites any previous)
             self.square_colors[row][col] = new_color
+            self.manual_highlights.add((row, col))
+
+    def has_manual_highlight(self, row, col):
+        return (row, col) in self.manual_highlights
 
     def get_piece_from_panel(self, pos):
         """Check if user clicks on a spare piece."""
@@ -1972,8 +1980,10 @@ class ChessGUI:
         
         # Clear highlights
         self.square_colors = [row [:] for row in self.TRUE_COLORS]
+        self.manual_highlights.clear()
         self.annotation_squares = {}
         self.annotation_arrows = []
+        self.update_annotations_for_tree_position()
 
         # Fairy piece panel
         # WE MAY WANT TO RECALC THE CLICKABLE PIECES AND REDO THE setup_panel_pieces here

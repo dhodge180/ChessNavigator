@@ -1,7 +1,9 @@
 import unittest
+from types import SimpleNamespace
 
 from djhchess.mychess import TempChessPosition
-from ChessNavigator import generate_fen_path, wrap_text
+from djhchess.square import Square
+from ChessNavigator import ChessGUI, generate_fen_path, wrap_text
 
 
 class DummyFont:
@@ -41,6 +43,41 @@ class MoveAnnotationTests(unittest.TestCase):
             ["square_annotation", "arrow_annotation"],
         )
         self.assertEqual(len(fen_result[0]), 2)
+
+    def test_only_current_tree_position_annotations_are_visible(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        gui.composition = SimpleNamespace(
+            tree_position=2,
+            move_id_to_annotations={
+                1: [{"type": "square_annotation", "color": "R", "square": "e4"}],
+                2: [{"type": "arrow_annotation", "color": "B", "from": "e2", "to": "e4"}],
+            },
+        )
+        gui.annotation_squares = {}
+        gui.annotation_arrows = []
+
+        gui.update_annotations_for_tree_position()
+
+        self.assertEqual(gui.annotation_squares, {})
+        self.assertEqual(gui.annotation_arrows, [("e2", "e4", "B")])
+
+        gui.composition.tree_position = 3
+        gui.update_annotations_for_tree_position()
+        self.assertEqual(gui.annotation_arrows, [])
+
+    def test_manual_highlight_overrides_notation_square_color(self):
+        gui = ChessGUI.__new__(ChessGUI)
+        gui.square_colors = [[(255, 255, 255) for _ in range(8)] for _ in range(8)]
+        gui.TRUE_COLORS = [[(255, 255, 255) for _ in range(8)] for _ in range(8)]
+        gui.manual_highlights = set()
+        square = Square.get(alg="e4")
+        manual_color = (1, 2, 3)
+
+        gui.change_square_color(square, manual_color)
+        self.assertTrue(gui.has_manual_highlight(*square.coord))
+
+        gui.change_square_color(square, manual_color)
+        self.assertFalse(gui.has_manual_highlight(*square.coord))
 
     def test_text_wrapping_uses_font_width(self):
         font = DummyFont()
